@@ -38,7 +38,7 @@ internal sealed partial class Controller
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (!exitRequested && e.CloseReason == CloseReason.UserClosing)
+        if (!isolated && !exitRequested && e.CloseReason == CloseReason.UserClosing)
         {
             e.Cancel = true;
             SaveSettings();

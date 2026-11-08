@@ -8,7 +8,7 @@ Windows 10 / 11（64 bit）用。ポインタの位置にある文章を認識�
 
 ## 起動と操作
 
-1. 配布フォルダーをすべて展開し、`app/LiveTextMarker.exe` を起動します。
+1. インストール後、スタートメニューのLiveTextMarkerを起動します。ソース版を使う場合は`app/LiveTextMarker.exe`を開きます。
 2. 既定では、文字の上で **Ctrlを押している間だけ**強調します。開始ボタンを押す必要はありません。
 3. 常時表示を使う場合は「開始 / Start」または開始キーを使います。「一時停止 / Pause」で常時表示を停止します。
 
@@ -53,23 +53,43 @@ UI Automation（UIA）のTextPatternから段落を取得し、同じ表示行�
 
 .NETランタイムは同梱しています。OCRのネイティブDLLにはMicrosoft Visual C++ 2015–2022 x64 Redistributableが必要です。アプリは自動インストールしません。実行ファイルは未署名です。
 
-## ビルドと資料
+## 画面で見る操作
 
-`source` フォルダーで.NET 8 SDKとPowerShell 7（pwsh）を使用します。`Build.ps1` は自動テストとビルドを実行します。
+画像は1.1.0の撮影用環境です。「表示サンプル」は説明画像を作るための開発用ボタンで、配布版にはありません。下線と塗りは共通の描画範囲計算による表示例で、実画面の認識結果ではありません。
 
-```powershell
-./Build.ps1
-```
+### 設定を開く
 
-リポジトリルートから見た出力は `source/out/LiveTextMarker/LiveTextMarker.exe` です。ビルドのみを行う場合は、`source` フォルダーで次を実行します。
+ショートカット、Ctrl押下での実行、表示方法を設定します。変更は自動保存されます。
 
-```powershell
-dotnet publish LiveTextMarker.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -o out/LiveTextMarker
-```
+![起動直後のマーカー設定](docs/images/readme/01-settings.png)
 
-ビルド時のみ依存パッケージ等を取得し、実行時はオフラインです。作業フォルダーは `C:/develop/test/LiveTextMarker`、プロジェクトは `source/LiveTextMarker.csproj`、内部名前空間とMutexもLiveTextMarkerです。設定は `%LOCALAPPDATA%/LiveTextMarker/settings.json` に保存します。新保存先に読み込める設定がない場合は、旧保存先 `%LOCALAPPDATA%/PointerUnderline/settings.json` から自動で引き継ぎます。旧設定は削除しません。
+### 塗りの濃さを選ぶ
 
-現行仕様は [仕様書](docs/仕様.md)、実測済み・未測定の範囲は [確認記録](VALIDATION.md) を参照してください。
+表示方法を「塗り」にすると濃さが変更でき、下線専用の太さ・上下位置は無効になります。
+
+![塗りを選んだ設定画面](docs/images/readme/02-highlight-settings.png)
+
+### 下線で強調する
+
+文字の行ごとに下線を引きます。太さと上下位置を調整してください。
+
+![2行のサンプルを赤い下線で強調した表示例](docs/images/readme/03-underline.png)
+
+### 塗りで強調する
+
+文字を隠しすぎない薄い色で行を強調します。画像は濃さ16%の例です。
+
+![2行のサンプルを薄い黄色で強調した表示例](docs/images/readme/04-highlight.png)
+
+### 常時表示を開始・停止する
+
+「開始」を押すと「一時停止」に切り替わり、状態とログが表示されます。停止後も「Ctrl押下で実行」がオンならCtrlを押している間は動作します。
+
+![開始後のボタンと状態表示](docs/images/readme/05-started.png)
+
+## 詳しい資料
+
+[仕様書](docs/仕様.md)、[確認記録](VALIDATION.md)、[開発・撮影手順](docs/development.md)を参照してください。
 
 ## ライセンス
 

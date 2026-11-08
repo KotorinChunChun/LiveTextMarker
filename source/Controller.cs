@@ -93,9 +93,13 @@ internal sealed partial class Controller : Form
     private Rectangle cachedCrop;
     private readonly HotkeyEditor toggleKey, quitKey;
     private bool exitRequested, toggleModifiersDown, quitModifiersDown, hotkeyCollision;
-    public Controller()
+    private readonly bool isolated;
+    private readonly Action<Settings> save;
+    public Controller(Settings? initial = null, Action<Settings>? save = null, bool isolated = false)
     {
-        var settings = Settings.Load();
+        this.isolated = isolated;
+        this.save = save ?? (value => value.Save());
+        var settings = initial ?? Settings.Load();
         ctrlOnly.Checked = settings.CtrlOnly;
         ocr.Checked = settings.Ocr;
         toggleKey = new HotkeyEditor("開始／一時停止", settings.ToggleKey ?? HotkeyBinding.ToggleDefault);
@@ -333,7 +337,7 @@ internal sealed partial class Controller : Form
         {
             Icon = Icon,
             Text = "LiveTextMarker — 停止中",
-            Visible = true,
+            Visible = !isolated,
             ContextMenuStrip = menu
         };
         tray.DoubleClick += (_, _) =>
@@ -393,7 +397,7 @@ internal sealed partial class Controller : Form
         };
         UpdateModeControls();
         timer.Tick += Tick;
-        timer.Start();
+        if (!isolated) timer.Start();
     }
 
     private void AddLog(string message)
