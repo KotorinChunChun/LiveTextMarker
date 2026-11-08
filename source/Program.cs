@@ -7,6 +7,10 @@ internal static class Program
   Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
   if(args.Contains("--worker")) { var t=new Thread(Worker.Run); t.SetApartmentState(ApartmentState.MTA); t.Start(); t.Join(); return; }
 #if DEBUG
+  if(args.Length>=3 && args[0]=="--manual-marking")
+  {
+   ManualMarking.Run(args[1..]); return;
+  }
   if(args.Length==2 && args[0] is "--manual-preview" or "--manual-check")
   {
    Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);

@@ -28,3 +28,40 @@ $env:DOTNET_ROLL_FORWARD = 'Major' # .NET 8未導入で.NET 10を使う検証時
 ```
 
 出力先は未作成の専用フォルダーに限ります。設定保存・操作可否・開始停止をCLIで確認してから撮影します。撮影入口はDebug限定で、実設定の読書き・トレイ常駐・管理IPC・ホットキー登録・認識タイマーを使用しません。サンプルは共通Geometryで描画し、UIA/OCR認識の証拠とは区別します。
+
+## 認識からマーキングまでのCLI検証
+
+`--worker` は既存のUIA／OCR検出プロトコルです。認識結果を通常の選択・下線・塗り計算まで一続きで確認する場合は、Debug版の `--manual-marking` を使います。この入口は実ホットキー、フォーカス、前面ウィンドウを使用しません。
+
+```powershell
+Set-Location C:/develop/KotorinToys/tools/LiveTextMarker
+$env:DOTNET_ROLL_FORWARD = 'Major'
+dotnet build source/LiveTextMarker.csproj -c Debug
+pwsh -File ./dev/testing/CLIマーキング検証.ps1
+```
+
+入力は、座標付きテキストのJSONまたは合成画像です。JSONでは `text` は診断画像を作るためだけに使い、結果JSONへ本文をコピーしません。
+
+```powershell
+$exe = (Resolve-Path ./source/bin/Debug/net8.0-windows/LiveTextMarker.exe).Path
+$p = Start-Process -FilePath $exe -ArgumentList @('--manual-marking', './scenario.json', './out/coordinates') -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+$p = Start-Process -FilePath $exe -ArgumentList @('--manual-marking', './synthetic.png', './out/image', '--point', '80,90', '--scope', '0,0,900,240') -WindowStyle Hidden -Wait -PassThru
+$p.ExitCode
+```
+
+`scenario.json` の最小形式は次のとおりです。
+
+```json
+{
+  "width": 900,
+  "height": 240,
+  "point": { "x": 80, "y": 82 },
+  "scope": { "x": 0, "y": 0, "width": 900, "height": 240 },
+  "lines": [
+    { "text": "座標付きテキスト", "x": 40, "y": 60, "width": 300, "height": 36 }
+  ]
+}
+```
+
+出力フォルダーには `result.json`、選択領域を示す `selected.png`、下線結果の `underline.png`、塗り結果の `highlight.png` が作られます。合成画像のケースでは `result.json` の `Source` が `OCR` であること、座標ケースでは `InputKind` が `coordinates` であることを確認します。出力は対象版の `dev/history/v1.1.0/logs/<実行識別子>/` などの隔離フォルダーへ置き、通常設定・履歴・実行中アプリは変更しません。

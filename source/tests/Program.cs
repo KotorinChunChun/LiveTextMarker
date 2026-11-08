@@ -36,6 +36,8 @@ Check(ActivationGate.Active(true,false,false),"continuous mode without Ctrl");
 Check(ActivationGate.Active(true,true,false),"started mode stays active after release");
 Check(ActivationGate.Active(true,true,true),"Ctrl mode active while held");
 Check(Geometry.Highlight(new Box(-10,20,120,30),new Box(0,0,100,100))==new Box(0,20,100,30),"highlight covers text and clips to monitor");
+Check(Geometry.Mark(new Box(-10,20,120,30),new Box(0,0,100,100),true,1,3,-2)==new Box(0,20,100,30),"mark uses highlight geometry");
+Check(Geometry.Mark(new Box(10,20,120,30),new Box(0,0,200,100),false,1,3,-2)==new Box(10,48,120,3),"mark uses underline geometry");
 Check(Geometry.HighlightAlpha(16)==41,"default highlight remains 84 percent transparent");
 Check(Geometry.HighlightAlpha(100)==77,"prevent fully opaque highlight");
 Check(Geometry.HighlightAlpha(0)==20,"minimum visible highlight");

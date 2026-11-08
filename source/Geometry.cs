@@ -28,6 +28,7 @@ public static class Geometry
   var y=Math.Clamp(Math.Round(text.Bottom+offset*scale,MidpointRounding.AwayFromZero),top,bottom-height);
   return new Box(text.X,y,text.Width,height).Intersect(screen);
  }
+ public static Box Mark(Box text, Box screen, bool highlight, double scale, int thickness, double offset) => highlight ? Highlight(text,screen) : Underline(text,screen,scale,thickness,offset);
  public static Box Highlight(Box text,Box screen)=>text.Intersect(screen);
  public static byte HighlightAlpha(int percent)=>(byte)Math.Round(Math.Clamp(percent,8,30)*255/100.0,MidpointRounding.AwayFromZero);
  public static Box[] ClipRows(IEnumerable<Box> rows,Box scope)=>rows.Select(b=>b.Intersect(scope)).Where(b=>b.Valid).ToArray();

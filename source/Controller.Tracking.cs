@@ -268,7 +268,7 @@ internal sealed partial class Controller
             if (currentVisible is { } visible)
                 screen = screen.Intersect(visible);
             var fill = displayMode.SelectedIndex == 1;
-            var line = fill ? Geometry.Highlight(lines[i], screen) : Geometry.Underline(lines[i], screen, Native.Scale(point), (int)thickness.Value, (double)offset.Value);
+            var line = Geometry.Mark(lines[i], screen, fill, Native.Scale(point), (int)thickness.Value, (double)offset.Value);
             if (line.Width > 0 && line.Height > 0)
                 overlays[i].Draw(line, fill ? highlightColor : lineColor, fill ? Geometry.HighlightAlpha((int)opacity.Value) : (byte)255);
             else
