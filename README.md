@@ -91,6 +91,12 @@ UI Automation（UIA）のTextPatternから段落を取得し、同じ表示行�
 
 [仕様書](docs/仕様.md)、[確認記録](VALIDATION.md)、[開発・撮影手順](docs/development.md)を参照してください。
 
+## 使用言語とライブラリ
+
+- 使用言語はC#です。
+- .NET 8、Windows Forms、WPF。文字認識にはTesseractを使います。
+- 依存定義と資料 [プロジェクトの依存定義](source/LiveTextMarker.csproj)・[第三者コンポーネント](THIRD-PARTY-NOTICES.md)
+
 ## ライセンス
 
-アプリ本体はMIT。Tesseract関連はApache-2.0、LeptonicaはBSD系、.NETはMIT等です。同梱の `licenses` と `THIRD-PARTY-NOTICES.md` を参照してください。
+アプリ本体には[MITライセンス](LICENSE)が適用されます。Tesseract関連はApache-2.0、LeptonicaはBSD系、.NETはMIT等です。同梱の `licenses` と `THIRD-PARTY-NOTICES.md` を参照してください。
