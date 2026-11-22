@@ -66,12 +66,34 @@ var markedParts = new[] {
     new DetectedText("English", new[] { new Box(10,26,80,15) }),
     new DetectedText("領域外", new[] { new Box(10,50,80,15) })
 };
-Check(Geometry.MarkedText(markedParts,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"copy fully displayed rows in order");
-Check(Geometry.MarkedText(new[] { new DetectedText("段落",new[] { markedParts[0].Bounds[0],markedParts[2].Bounds[0] }) },visibleText) == "","omit a UIA paragraph with out-of-scope rectangles");
+var displayed = Geometry.ClipRows(markedParts.SelectMany(part => part.Bounds), visibleText);
+Check(Geometry.MarkedText(markedParts,visibleText,displayed,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"copy fully displayed rows in order");
+Check(Geometry.MarkedText(new[] { new DetectedText("段落",new[] { markedParts[0].Bounds[0],markedParts[2].Bounds[0] }) },visibleText,displayed,visibleText) == "","omit a UIA paragraph with out-of-scope rectangles");
 var ocr = Geometry.SelectOcrParagraph(new[] {
     markedParts[0], markedParts[1],
     new DetectedText("隣の列",new[] { new Box(100,10,80,15) }),
     new DetectedText("次の段落",new[] { new Box(10,55,80,15) })
 }, new Request("ocr",20,15,Scope:visibleText));
-Check(ocr.Lines?.Length==2 && Geometry.MarkedText(ocr.TextParts!,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"OCR keeps adjacent lines in the pointed column and excludes separate paragraphs");
+Check(ocr.Lines?.Length==2 && Geometry.MarkedText(ocr.TextParts!,visibleText,ocr.Lines,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"OCR keeps adjacent lines in the pointed column and excludes separate paragraphs");
+var bubble = new Box(22,17,619,173);
+var screenshotRows = new[] {
+    new DetectedText("検知した部分のテキス", new[] { new Box(42,35,577,18) }),
+    new DetectedText("トをコピーする機能を上", new[] { new Box(42,63,570,18) }),
+    new DetectedText("に並べる。", new[] { new Box(42,91,74,18) }),
+    new DetectedText("OCRエンジンを変更し", new[] { new Box(42,119,564,18) }),
+    new DetectedText("てください。実装がわかりま", new[] { new Box(42,147,555,18) }),
+    new DetectedText("す。", new[] { new Box(42,180,19,11) })
+};
+var bubbleDetection = Geometry.SelectOcrParagraph(screenshotRows,new Request("ocr",52,40,Scope:bubble));
+Check(bubbleDetection.Lines?.Length==6,"OCR includes a short last row");
+var joined = "検知した部分のテキストをコピーする機能を上に並べる。" + Environment.NewLine + "OCRエンジンを変更してください。実装がわかります。";
+Check(Geometry.MarkedText(bubbleDetection.TextParts!,bubble,bubbleDetection.Lines!,bubble)==joined,"join full-width wraps, preserve the short-line break and retain a clipped-by-one-pixel tail");
+Check(Geometry.MarkedText(screenshotRows,bubble,bubbleDetection.Lines![..^1],bubble).EndsWith("ま"),"do not copy the tail if its overlay is hidden");
+var wideFrame = new Box(0,0,1000,300);
+Check(Geometry.MarkedText(screenshotRows,wideFrame,screenshotRows.SelectMany(part=>part.Bounds).ToArray(),wideFrame)==joined,"infer the text column when the element is wider than the lines");
+var english = new[] {
+    new DetectedText("An English", new[] { new Box(10,5,175,14) }),
+    new DetectedText("sentence.", new[] { new Box(10,25,60,14) })
+};
+Check(Geometry.MarkedText(english,visibleText,english.SelectMany(part=>part.Bounds).ToArray(),visibleText)=="An English sentence.","insert one word space when joining Latin text");
 Console.WriteLine($"{passed} checks passed.");

@@ -14,6 +14,8 @@ internal sealed partial class Controller
         currentVisible = null;
         currentWindow = 0;
         currentText = null;
+        currentCopyText = "";
+        currentCopyViewport = null;
         HideLines();
         UpdateCopyHotkey(false);
     }
@@ -254,13 +256,16 @@ internal sealed partial class Controller
 
     private void ShowLine(Box box, Native.POINT point)
     {
-        var s = Screen.FromPoint(new Point(point.X, point.Y)).Bounds;
         var lines = currentLines.Length > 0 ? currentLines : new[]
         {
             box
         };
         while (overlays.Count < lines.Length)
             overlays.Add(new Overlay());
+        var screen = CopyViewport(point, currentVisible ?? currentScope ?? box);
+        var drawnRows = new List<Box>(lines.Length);
+        var fill = displayMode.SelectedIndex == 1;
+        var scale = Native.Scale(point);
         for (int i = 0; i < overlays.Count; i++)
         {
             if (i >= lines.Length)
@@ -269,18 +274,18 @@ internal sealed partial class Controller
                 continue;
             }
 
-            var screen = new Box(s.X, s.Y, s.Width, s.Height);
-            if (currentScope is { } frame)
-                screen = screen.Intersect(frame);
-            if (currentVisible is { } visible)
-                screen = screen.Intersect(visible);
-            var fill = displayMode.SelectedIndex == 1;
-            var line = Geometry.Mark(lines[i], screen, fill, Native.Scale(point), (int)thickness.Value, (double)offset.Value);
+            var line = Geometry.Mark(lines[i], screen, fill, scale, (int)thickness.Value, (double)offset.Value);
             if (line.Width > 0 && line.Height > 0)
+            {
                 overlays[i].Draw(line, fill ? highlightColor : lineColor, fill ? Geometry.HighlightAlpha((int)opacity.Value) : (byte)255);
+                if (overlays[i].Displayed)
+                    drawnRows.Add(lines[i].Intersect(screen));
+            }
             else
                 overlays[i].HideLine();
         }
-        UpdateCopyHotkey(overlays.Any(overlay => overlay.Displayed));
+        currentCopyViewport = screen;
+        currentCopyText = currentText == null ? "" : Geometry.MarkedText(currentText, screen, drawnRows, currentScope ?? screen);
+        UpdateCopyHotkey(drawnRows.Count > 0);
     }
 }

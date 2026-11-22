@@ -46,6 +46,8 @@ internal static class ManualMarking
         var screen = new Box(0, 0, source.Width, source.Height).Intersect(scope);
         var underlines = rows.Select(row => Geometry.Mark(row, screen, false, scale, thickness, offset)).Where(IsDrawable).ToArray();
         var highlights = rows.Select(row => Geometry.Mark(row, screen, true, scale, thickness, offset)).Where(IsDrawable).ToArray();
+        var markedRows = rows.Where(row => IsDrawable(Geometry.Mark(row, screen, false, scale, thickness, offset))).ToArray();
+        var detectedText = Geometry.MarkedText(detection.TextParts ?? Array.Empty<DetectedText>(), screen, markedRows, scope);
         var checks = new List<ManualCheck>
         {
             new ManualCheck("入力キャンバス", source.Width >= 2 && source.Height >= 2),
@@ -56,8 +58,10 @@ internal static class ManualMarking
         if (overrides.ExpectedText is { } expected)
         {
             static string IgnoreSpacing(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
-            var detectedText = Geometry.MarkedText(detection.TextParts ?? Array.Empty<DetectedText>(), screen);
-            checks.Add(new ManualCheck("コピー対象の文字", IgnoreSpacing(detectedText) == IgnoreSpacing(expected)));
+            var matches = overrides.ExpectCopyLayout
+                ? detectedText.Split('\n').Select(IgnoreSpacing).SequenceEqual(expected.Split("\\n").Select(IgnoreSpacing))
+                : IgnoreSpacing(detectedText) == IgnoreSpacing(expected);
+            checks.Add(new ManualCheck("コピー対象の文字", matches));
         }
         var result = new ManualMarkingResult(
             inputKind,
@@ -67,6 +71,7 @@ internal static class ManualMarking
             rows,
             underlines,
             highlights,
+            detectedText.Length == 0 ? 0 : detectedText.Split('\n').Length,
             detection.Error,
             checks.ToArray(),
             checks.All(check => check.Passed));
@@ -160,12 +165,16 @@ internal static class ManualMarking
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
-            if (name is "--point" or "--scope" or "--expect-text")
+            if (name is "--point" or "--scope" or "--expect-text" or "--expect-copy")
             {
                 if (++i >= args.Length) throw new ArgumentException(name + " の値がありません。");
                 if (name == "--point") result.Point = ParsePoint(args[i]);
                 else if (name == "--scope") result.Scope = ParseBox(args[i]);
-                else result.ExpectedText = args[i];
+                else
+                {
+                    result.ExpectedText = args[i];
+                    result.ExpectCopyLayout = name == "--expect-copy";
+                }
             }
             else if (name is "--scale" or "--thickness" or "--offset" or "--opacity")
             {
@@ -216,6 +225,7 @@ internal static class ManualMarking
         public Point? Point { get; set; }
         public Box? Scope { get; set; }
         public string? ExpectedText { get; set; }
+        public bool ExpectCopyLayout { get; set; }
         public double? Scale { get; set; }
         public int? Thickness { get; set; }
         public double? Offset { get; set; }
@@ -227,6 +237,6 @@ internal static class ManualMarking
     private sealed record ManualRect(double X, double Y, double Width, double Height) { public Box ToBox() => new(X, Y, Width, Height); }
     private sealed record ManualCoordinateLine(string? Text, double X, double Y, double Width, double Height) { public Box ToBox() => new(X, Y, Width, Height); }
     private sealed record ManualCheck(string Name, bool Passed);
-    private sealed record ManualMarkingResult(string InputKind, string Source, Box Scope, Box? Selected, Box[] Lines, Box[] Underlines, Box[] Highlights, string? Error, ManualCheck[] Checks, bool Passed);
+    private sealed record ManualMarkingResult(string InputKind, string Source, Box Scope, Box? Selected, Box[] Lines, Box[] Underlines, Box[] Highlights, int CopyLineCount, string? Error, ManualCheck[] Checks, bool Passed);
 }
 #endif

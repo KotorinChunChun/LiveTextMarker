@@ -80,10 +80,22 @@ internal sealed class Detector(string? ocrCache = null) : IDisposable
     var displayed=range.Clone();
     if(visible.CompareEndpoints(start,range,start)>0) displayed.MoveEndpointByRange(start,visible,start);
     if(visible.CompareEndpoints(end,range,end)<0) displayed.MoveEndpointByRange(end,visible,end);
-    var text=displayed.GetText(16385);
-    if(text.Length>16384 || string.IsNullOrWhiteSpace(text)) continue;
-    var bounds=displayed.GetBoundingRectangles().Select(r=>new Box(r.X,r.Y,r.Width,r.Height)).ToArray();
-    if(bounds.Length>0) parts.Add(new(text.Trim(),bounds));
+    // 可視範囲の終端まで、画面の行ごとに文字と矩形を対応づける。
+    var line=displayed.Clone();
+    line.MoveEndpointByRange(end,line,start);
+    for(int i=0;i<128 && line.CompareEndpoints(end,displayed,end)<0;i++) {
+     var before=line.Clone();
+     line.MoveEndpointByUnit(end,TextUnit.Line,1);
+     if(line.CompareEndpoints(end,before,end)<=0 || line.CompareEndpoints(end,displayed,end)>0)
+      line.MoveEndpointByRange(end,displayed,end);
+
+     var text=line.GetText(16385);
+     if(text.Length<=16384 && !string.IsNullOrWhiteSpace(text)) {
+      var bounds=line.GetBoundingRectangles().Select(r=>new Box(r.X,r.Y,r.Width,r.Height)).Where(b=>b.Valid).ToArray();
+      if(bounds.Length>0) parts.Add(new(text.Trim(),bounds));
+     }
+     line.MoveEndpointByRange(start,line,end);
+    }
    }
    return parts.ToArray();
   } catch(InvalidOperationException) { return Array.Empty<DetectedText>(); }
