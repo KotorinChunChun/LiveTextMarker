@@ -60,4 +60,12 @@ Check(Geometry.Underline(new Box(10,50,200,20),lineFrame,1,3,-2).Height==3 && Ge
 Check(Geometry.Underline(new Box(10,80,200,20),lineFrame,1,3,-2).Bottom==100,"move full underline inside frame");
 Check(Geometry.Underline(new Box(10,80,200,20),lineFrame,1.5,3,-2).Height==5,"fractional DPI uses fixed integer thickness");
 Check(Geometry.Underline(new Box(10,10,200,20),new Box(0,0,300,2),1,3,0)==default,"hide when full thickness cannot fit");
+var visibleText = new Box(0,0,200,60);
+var markedParts = new[] {
+    new DetectedText("日本語", new[] { new Box(10,10,80,15) }),
+    new DetectedText("English", new[] { new Box(10,26,80,15) }),
+    new DetectedText("領域外", new[] { new Box(10,50,80,15) })
+};
+Check(Geometry.MarkedText(markedParts,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"copy fully displayed rows in order");
+Check(Geometry.MarkedText(new[] { new DetectedText("段落",new[] { markedParts[0].Bounds[0],markedParts[2].Bounds[0] }) },visibleText) == "","omit a UIA paragraph with out-of-scope rectangles");
 Console.WriteLine($"{passed} checks passed.");

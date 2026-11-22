@@ -1,6 +1,6 @@
 using System.Text.Json;
 namespace LiveTextMarker;
-internal sealed record Settings(bool CtrlOnly=true, bool Ocr=true, int Thickness=3, decimal Offset=-2, int Color=-1102536, bool Highlight=false, int HighlightOpacity=16, int HighlightColor=-10496, HotkeyBinding? ToggleKey=null, HotkeyBinding? QuitKey=null)
+internal sealed record Settings(bool CtrlOnly=true, bool Ocr=true, int Thickness=3, decimal Offset=-2, int Color=-1102536, bool Highlight=false, int HighlightOpacity=16, int HighlightColor=-10496, HotkeyBinding? ToggleKey=null, HotkeyBinding? QuitKey=null, HotkeyBinding? CopyKey=null)
 {
  private static string FilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"LiveTextMarker","settings.json");
  private static string LegacyFilePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PointerUnderline","settings.json");

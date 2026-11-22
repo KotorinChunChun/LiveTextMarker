@@ -31,6 +31,8 @@ internal sealed partial class Controller
                 SetEnabled(!enabled);
             else if (m.WParam == (nint)2)
                 ExitApplication();
+            else if (m.WParam == (nint)CopyHotkeyId && copyHotkeyRegistered)
+                CopyMarkedText();
         }
 
         base.WndProc(ref m);
@@ -53,6 +55,7 @@ internal sealed partial class Controller
         timer.Stop();
         Native.UnregisterHotKey(Handle, 1);
         Native.UnregisterHotKey(Handle, 2);
+        UpdateCopyHotkey(false);
         worker.Dispose();
         foreach (var overlay in overlays)
             overlay.Dispose();

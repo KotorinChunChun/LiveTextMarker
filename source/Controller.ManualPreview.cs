@@ -23,7 +23,8 @@ internal sealed partial class Controller
             controller.SaveSettings();
             var saved = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(output, "settings.json")))!;
             if (saved.Highlight || saved.Thickness != 3) throw new Exception("設定読戻し");
-            File.WriteAllText(Path.Combine(output, "result.json"), "{\"passed\":true,\"checks\":4,\"captureStarted\":false,\"hotkeysRegistered\":false}");
+            if (saved.CopyKey != HotkeyBinding.CopyDefault) throw new Exception("旧設定のコピーキー初期値");
+            File.WriteAllText(Path.Combine(output, "result.json"), "{\"passed\":true,\"checks\":5,\"captureStarted\":false,\"hotkeysRegistered\":false}");
             return;
         }
         using var sample = new Form { Text = WindowTitle.Create("表示サンプル"), ClientSize = new Size(680, 220), BackColor = Color.White, Font = new Font("Yu Gothic UI", 18), StartPosition = FormStartPosition.CenterScreen };

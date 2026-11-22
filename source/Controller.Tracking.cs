@@ -13,7 +13,9 @@ internal sealed partial class Controller
         currentScope = null;
         currentVisible = null;
         currentWindow = 0;
+        currentText = null;
         HideLines();
+        UpdateCopyHotkey(false);
     }
 
     private Box? VisibleScope(nint window, Box scope, Native.POINT point) => WindowRegion.Visible(window, scope, point.X, point.Y, overlays.Where(o => o.IsHandleCreated).Select(o => o.Handle));
@@ -37,6 +39,10 @@ internal sealed partial class Controller
             SetEnabled(!enabled);
         toggleModifiersDown = toggleDown;
         quitModifiersDown = quitDown;
+        var copyDown = copyKey.ModifierOnlyDown;
+        if (!hotkeyCollision && copyDown && !copyModifiersDown)
+            CopyMarkedText();
+        copyModifiersDown = copyDown;
         var active = Active;
         if (active != wasActive)
         {
@@ -222,6 +228,7 @@ internal sealed partial class Controller
                 currentVisible = visibleScope;
                 currentWindow = window;
                 currentLines = Geometry.ClipRows(result.Lines ?? new[] { box }, frame);
+                currentText = result.TextParts;
                 ShowLine(box, live);
                 status.Text = $"追従中 · {result.Source} · {currentLines.Length}行";
                 AddLog($"{result.Source}{(result.Source == "OCR" ? $"（{uiaDetail}）" : "")} · {currentLines.Length}行 · 幅 {box.Width:0}px");
@@ -274,5 +281,6 @@ internal sealed partial class Controller
             else
                 overlays[i].HideLine();
         }
+        UpdateCopyHotkey(overlays.Any(overlay => overlay.Displayed));
     }
 }

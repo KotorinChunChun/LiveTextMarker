@@ -4,6 +4,7 @@ internal sealed record HotkeyBinding(uint Modifiers,int Key)
 {
  public static HotkeyBinding ToggleDefault=>new(3,(int)Keys.U);
  public static HotkeyBinding QuitDefault=>new(3,(int)Keys.Q);
+ public static HotkeyBinding CopyDefault=>new(6,(int)Keys.C);
  public bool Enabled=>Modifiers!=0 || Key!=0;
 }
 internal sealed class HotkeyEditor : TableLayoutPanel

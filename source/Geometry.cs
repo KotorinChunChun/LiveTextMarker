@@ -5,6 +5,7 @@ public readonly record struct Box(double X, double Y, double Width, double Heigh
  public double Bottom => Y + Height;
  public bool Valid => double.IsFinite(X) && double.IsFinite(Y) && double.IsFinite(Width) && double.IsFinite(Height) && Width >= 2 && Height >= 3 && Width < 20000 && Height < 1000;
  public bool Contains(double x, double y, double tolerance = 2) => Valid && x >= X-tolerance && x <= Right+tolerance && y >= Y-tolerance && y <= Bottom+tolerance;
+ public bool Encloses(Box box) => box.Valid && box.X >= X && box.Right <= Right && box.Y >= Y && box.Bottom <= Bottom;
  public Box Intersect(Box b) => new(Math.Max(X,b.X), Math.Max(Y,b.Y), Math.Min(Right,b.Right)-Math.Max(X,b.X), Math.Min(Bottom,b.Bottom)-Math.Max(Y,b.Y));
 }
 public static class Geometry
@@ -32,6 +33,8 @@ public static class Geometry
  public static Box Highlight(Box text,Box screen)=>text.Intersect(screen);
  public static byte HighlightAlpha(int percent)=>(byte)Math.Round(Math.Clamp(percent,8,30)*255/100.0,MidpointRounding.AwayFromZero);
  public static Box[] ClipRows(IEnumerable<Box> rows,Box scope)=>rows.Select(b=>b.Intersect(scope)).Where(b=>b.Valid).ToArray();
+ public static string MarkedText(IEnumerable<DetectedText> parts, Box visible) =>
+  string.Join(Environment.NewLine, parts.Where(part => part.Fits(visible)).Select(part => part.Text));
  public static Box? VisibleRegion(Box scope,IEnumerable<Box> occluders,double x,double y) {
   if(!scope.Contains(x,y,0)) return null;
   foreach(var other in occluders) {
@@ -47,7 +50,11 @@ public static class Geometry
  }
 }
 public sealed record Request(string Kind, int X, int Y, string? Image = null, int OriginX = 0, int OriginY = 0, long TargetWindow=0, Box? Scope=null, string? ScopeId=null);
-public sealed record Detection(Box? Bounds = null, string Source = "", string? Error = null, bool Sensitive = false, Box[]? Lines = null, Box? Scope=null, string? ScopeId=null, string? UiaDetail=null);
+public sealed record DetectedText(string Text, Box[] Bounds)
+{
+ public bool Fits(Box visible) => Bounds.Length > 0 && Bounds.All(visible.Encloses);
+}
+public sealed record Detection(Box? Bounds = null, string Source = "", string? Error = null, bool Sensitive = false, Box[]? Lines = null, Box? Scope=null, string? ScopeId=null, string? UiaDetail=null, DetectedText[]? TextParts=null);
 public static class DetectionGate
 {
  public static bool Accept(Box? bounds, bool enabled, bool closing, int requestGeneration, int currentGeneration, long sourceWindow, long liveWindow, long sourceForeground, long liveForeground, double x, double y, double requestY, double scale) =>

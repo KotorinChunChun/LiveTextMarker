@@ -91,7 +91,7 @@ internal sealed partial class Controller : Form
     private string? cachedImage;
     private Detection? cachedOcr;
     private Rectangle cachedCrop;
-    private readonly HotkeyEditor toggleKey, quitKey;
+    private readonly HotkeyEditor toggleKey, quitKey, copyKey;
     private bool exitRequested, toggleModifiersDown, quitModifiersDown, hotkeyCollision;
     private readonly bool isolated;
     private readonly Action<Settings> save;
@@ -104,6 +104,7 @@ internal sealed partial class Controller : Form
         ocr.Checked = settings.Ocr;
         toggleKey = new HotkeyEditor("開始／一時停止", settings.ToggleKey ?? HotkeyBinding.ToggleDefault);
         quitKey = new HotkeyEditor("アプリ終了", settings.QuitKey ?? HotkeyBinding.QuitDefault);
+        copyKey = new HotkeyEditor("テキストをコピー", settings.CopyKey ?? HotkeyBinding.CopyDefault);
         thickness.Value = Math.Clamp(settings.Thickness, 1, 12);
         offset.Value = Math.Clamp(settings.Offset, -30, 30);
         lineColor = Color.FromArgb(settings.Color);
@@ -161,9 +162,10 @@ internal sealed partial class Controller : Form
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = Padding.Empty
         };
-        var shortcuts = Section(2);
+        var shortcuts = Section(3);
         shortcuts.Controls.Add(toggleKey, 0, 0);
-        shortcuts.Controls.Add(quitKey, 0, 1);
+        shortcuts.Controls.Add(copyKey, 0, 1);
+        shortcuts.Controls.Add(quitKey, 0, 2);
         layout.Controls.Add(shortcuts, 0, 0);
         var checks = new TableLayoutPanel
         {
@@ -353,6 +355,11 @@ internal sealed partial class Controller : Form
             SaveSettings();
         };
         quitKey.BindingChanged += (_, _) =>
+        {
+            ApplyHotkeys();
+            SaveSettings();
+        };
+        copyKey.BindingChanged += (_, _) =>
         {
             ApplyHotkeys();
             SaveSettings();

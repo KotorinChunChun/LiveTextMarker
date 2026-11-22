@@ -39,7 +39,8 @@ internal sealed class Detector : IDisposable
      continue;
     }
     hasTextPattern=true;
-    var range=((TextPattern)pattern).RangeFromPoint(new System.Windows.Point(x,y));
+    var textPattern=(TextPattern)pattern;
+    var range=textPattern.RangeFromPoint(new System.Windows.Point(x,y));
     var line=range.Clone(); line.ExpandToEnclosingUnit(TextUnit.Line);
     range.ExpandToEnclosingUnit(TextUnit.Paragraph);
     var text=range.GetText(16385);
@@ -58,14 +59,25 @@ internal sealed class Detector : IDisposable
       }
      }
     }
-    var boxes=Geometry.MergeRows(Geometry.ClipRows(range.GetBoundingRectangles().Select(r=>new Box(r.X,r.Y,r.Width,r.Height)),scope.Value));
+    var textBounds=range.GetBoundingRectangles().Select(r=>new Box(r.X,r.Y,r.Width,r.Height)).ToArray();
+    var boxes=Geometry.MergeRows(Geometry.ClipRows(textBounds,scope.Value));
     var picked=Geometry.Pick(boxes,x,y);
-    if(picked!=null) return new(picked,"UI Automation",Lines:boxes,Scope:scope,ScopeId:scopeId);
+    if(picked!=null) return new(picked,"UI Automation",Lines:boxes,Scope:scope,ScopeId:scopeId,
+        TextParts:text.Length<=16384 && IsVisibleRange(textPattern,range) ? new[] { new DetectedText(text.Trim(),textBounds) } : null);
     if(string.Join("-",element.GetRuntimeId())==scopeId) break;
    }
    return new(Scope:scope,ScopeId:scopeId,UiaDetail:hasTextPattern?"UIA文字範囲なし":"UIA要素取得・TextPatternなし");
   } catch(ElementNotAvailableException) { return new(); }
     catch(Exception ex) { return new(Error:"UI Automation: "+ex.GetType().Name,Scope:scope,ScopeId:scopeId); }
+ }
+ private static bool IsVisibleRange(TextPattern pattern, TextPatternRange range)
+ {
+  try {
+   return pattern.GetVisibleRanges().Any(visible =>
+    visible.CompareEndpoints(TextPatternRangeEndpoint.Start,range,TextPatternRangeEndpoint.Start)<=0
+    && visible.CompareEndpoints(TextPatternRangeEndpoint.End,range,TextPatternRangeEndpoint.End)>=0);
+  } catch(InvalidOperationException) { return false; }
+    catch(System.Runtime.InteropServices.COMException) { return false; }
  }
  public Detection Ocr(Request req)
  {
@@ -74,17 +86,19 @@ internal sealed class Detector : IDisposable
    using var pix=Pix.LoadFromMemory(Convert.FromBase64String(req.Image!));
    using var page=engine.Process(pix,PageSegMode.Auto);
    using var iterator=page.GetIterator();
-   iterator.Begin(); var paragraphs=new List<List<Box>>(); var boxes=new List<Box>();
+   iterator.Begin(); var paragraphs=new List<List<DetectedText>>(); var boxes=new List<DetectedText>();
    do {
-    if(iterator.IsAtBeginningOf(PageIteratorLevel.Para) && boxes.Count>0) { paragraphs.Add(boxes); boxes=new List<Box>(); }
-    if(iterator.GetConfidence(PageIteratorLevel.TextLine)<25 || string.IsNullOrWhiteSpace(iterator.GetText(PageIteratorLevel.TextLine))) continue;
-    if(iterator.TryGetBoundingBox(PageIteratorLevel.TextLine,out var r)) boxes.Add(new Box(req.OriginX+r.X1,req.OriginY+r.Y1,r.Width,r.Height));
+    if(iterator.IsAtBeginningOf(PageIteratorLevel.Para) && boxes.Count>0) { paragraphs.Add(boxes); boxes=new List<DetectedText>(); }
+    var text=iterator.GetText(PageIteratorLevel.TextLine)?.Trim();
+    if(iterator.GetConfidence(PageIteratorLevel.TextLine)<25 || string.IsNullOrEmpty(text)) continue;
+    if(iterator.TryGetBoundingBox(PageIteratorLevel.TextLine,out var r)) boxes.Add(new DetectedText(text,new[] { new Box(req.OriginX+r.X1,req.OriginY+r.Y1,r.Width,r.Height) }));
    } while(iterator.Next(PageIteratorLevel.TextLine));
    if(boxes.Count>0) paragraphs.Add(boxes);
    foreach(var paragraph in paragraphs) {
-    var rows=Geometry.MergeRows(req.Scope is {} limit?Geometry.ClipRows(paragraph,limit):paragraph);
+    var bounds=paragraph.SelectMany(part=>part.Bounds);
+    var rows=Geometry.MergeRows(req.Scope is {} limit?Geometry.ClipRows(bounds,limit):bounds);
     var picked=Geometry.Pick(rows,req.X,req.Y);
-    if(picked!=null) return new(picked,"OCR",Lines:rows,Scope:req.Scope,ScopeId:req.ScopeId);
+    if(picked!=null) return new(picked,"OCR",Lines:rows,Scope:req.Scope,ScopeId:req.ScopeId,TextParts:paragraph.ToArray());
    }
    return new(Source:"OCR",Scope:req.Scope,ScopeId:req.ScopeId);
   } catch(Exception ex) { return new(Error:"OCR: "+ex.GetType().Name+". Check tessdata and Microsoft Visual C++ 2015–2022 x64 runtime."); }
