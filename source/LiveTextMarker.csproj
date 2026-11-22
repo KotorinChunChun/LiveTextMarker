@@ -7,7 +7,9 @@
     <PublishSingleFile>false</PublishSingleFile><Platforms>x64</Platforms>
     <Version>1.1.0</Version><ApplicationIcon>assets/LiveTextMarker.ico</ApplicationIcon>
   </PropertyGroup>
-  <ItemGroup><PackageReference Include="Tesseract" Version="5.2.0" /></ItemGroup>
-  <ItemGroup><Content Include="tessdata\*.traineddata" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+  <ItemGroup Condition="'$(SelfContained)' == 'true'">
+    <FrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App;Microsoft.WindowsDesktop.App.WindowsForms;Microsoft.WindowsDesktop.App.WPF" RuntimeFrameworkVersion="8.0.34" />
+    <KnownFrameworkReference Update="Microsoft.WindowsDesktop.App;Microsoft.WindowsDesktop.App.WindowsForms;Microsoft.WindowsDesktop.App.WPF" DefaultRuntimeFrameworkVersion="8.0.34" LatestRuntimeFrameworkVersion="8.0.34" />
+  </ItemGroup>
   <ItemGroup><Compile Remove="tests\**" /><EmbeddedResource Include="assets/LiveTextMarker.ico" LogicalName="LiveTextMarker.AppIcon" /></ItemGroup>
 </Project>

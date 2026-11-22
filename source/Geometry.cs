@@ -35,6 +35,31 @@ public static class Geometry
  public static Box[] ClipRows(IEnumerable<Box> rows,Box scope)=>rows.Select(b=>b.Intersect(scope)).Where(b=>b.Valid).ToArray();
  public static string MarkedText(IEnumerable<DetectedText> parts, Box visible) =>
   string.Join(Environment.NewLine, parts.Where(part => part.Fits(visible)).Select(part => part.Text));
+ public static Detection SelectOcrParagraph(IEnumerable<DetectedText> lines, Request request)
+ {
+  var rows = lines.Select(line => (Text: line, Box: request.Scope is { } scope ? line.Bounds[0].Intersect(scope) : line.Bounds[0]))
+      .Where(row => row.Box.Valid).OrderBy(row => row.Box.Y).ThenBy(row => row.Box.X).ToArray();
+  var picked = Pick(rows.Select(row => row.Box), request.X, request.Y);
+  if (picked is not { } focus)
+   return new(Source:"OCR",Scope:request.Scope,ScopeId:request.ScopeId);
+
+  static bool Adjacent(Box upper, Box lower)
+  {
+   var height = Math.Min(upper.Height, lower.Height);
+   var overlap = Math.Min(upper.Right, lower.Right) - Math.Max(upper.X, lower.X);
+   var gap = lower.Y - upper.Bottom;
+   return overlap > 0 && gap >= -height * 0.25 && gap <= height * 0.8;
+  }
+
+  var index = Array.FindIndex(rows, row => row.Box == focus);
+  var paragraph = new List<(DetectedText Text, Box Box)> { rows[index] };
+  for (int i = index - 1; i >= 0; i--)
+   if (Adjacent(rows[i].Box, paragraph[0].Box)) paragraph.Insert(0, rows[i]);
+  for (int i = index + 1; i < rows.Length; i++)
+   if (Adjacent(paragraph[^1].Box, rows[i].Box)) paragraph.Add(rows[i]);
+  return new(focus,"OCR",Lines:paragraph.Select(row => row.Box).ToArray(),Scope:request.Scope,
+      ScopeId:request.ScopeId,TextParts:paragraph.Select(row => row.Text).ToArray());
+ }
  public static Box? VisibleRegion(Box scope,IEnumerable<Box> occluders,double x,double y) {
   if(!scope.Contains(x,y,0)) return null;
   foreach(var other in occluders) {

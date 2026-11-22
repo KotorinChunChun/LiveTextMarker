@@ -2,7 +2,6 @@ param([switch]$FrameworkDependent)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 8 SDKをインストールしてから再実行してください。' }
-if (-not (Test-Path 'tessdata/jpn.traineddata') -or -not (Test-Path 'tessdata/eng.traineddata')) { throw 'OCRモデルが見つかりません。配布フォルダーをすべて展開してください。' }
 dotnet run --project tests/GeometryTests.csproj -c Release
 if ($LASTEXITCODE -ne 0) { throw '自動テストが失敗しました。' }
 $selfContained = if ($FrameworkDependent) { 'false' } else { 'true' }

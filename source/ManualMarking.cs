@@ -33,7 +33,7 @@ internal static class ManualMarking
         using var source = LoadSource(input, overrides, out var scenario, out var inputKind);
         var detection = inputKind == "coordinates"
             ? DetectCoordinates(scenario!, overrides)
-            : DetectImage(source, overrides);
+            : DetectImage(source, overrides, Path.Combine(Path.GetDirectoryName(output)!, "oneocr-cache"));
 
         var scope = detection.Scope ?? scenario?.Scope?.ToBox() ?? new Box(0, 0, source.Width, source.Height);
         var rows = Geometry.ClipRows(detection.Lines ?? (detection.Bounds is { } bound ? new[] { bound } : Array.Empty<Box>()), scope);
@@ -46,13 +46,19 @@ internal static class ManualMarking
         var screen = new Box(0, 0, source.Width, source.Height).Intersect(scope);
         var underlines = rows.Select(row => Geometry.Mark(row, screen, false, scale, thickness, offset)).Where(IsDrawable).ToArray();
         var highlights = rows.Select(row => Geometry.Mark(row, screen, true, scale, thickness, offset)).Where(IsDrawable).ToArray();
-        var checks = new[]
+        var checks = new List<ManualCheck>
         {
             new ManualCheck("入力キャンバス", source.Width >= 2 && source.Height >= 2),
             new ManualCheck("選択領域", selected is { } picked && Geometry.NearText(picked, point.X, point.Y)),
             new ManualCheck("下線結果", underlines.Length == rows.Length && underlines.All(IsDrawable)),
             new ManualCheck("塗り結果", highlights.Length == rows.Length && highlights.All(IsDrawable))
         };
+        if (overrides.ExpectedText is { } expected)
+        {
+            static string IgnoreSpacing(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+            var detectedText = Geometry.MarkedText(detection.TextParts ?? Array.Empty<DetectedText>(), screen);
+            checks.Add(new ManualCheck("コピー対象の文字", IgnoreSpacing(detectedText) == IgnoreSpacing(expected)));
+        }
         var result = new ManualMarkingResult(
             inputKind,
             detection.Source,
@@ -62,7 +68,7 @@ internal static class ManualMarking
             underlines,
             highlights,
             detection.Error,
-            checks,
+            checks.ToArray(),
             checks.All(check => check.Passed));
 
         File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(result, JsonOptions));
@@ -84,13 +90,13 @@ internal static class ManualMarking
         return new Detection(selected, "座標", Lines: rows, Scope: scope, ScopeId: "manual-coordinate-scope");
     }
 
-    private static Detection DetectImage(Bitmap source, ManualOverrides overrides)
+    private static Detection DetectImage(Bitmap source, ManualOverrides overrides, string ocrCache)
     {
         if (overrides.Point is not { } point)
             throw new ArgumentException("画像入力には --point x,y を指定してください。");
 
         var scope = overrides.Scope ?? new Box(0, 0, source.Width, source.Height);
-        using var detector = new Detector();
+        using var detector = new Detector(ocrCache);
         using var stream = new MemoryStream();
         source.Save(stream, ImageFormat.Png);
         return detector.Ocr(new Request("ocr", point.X, point.Y, Convert.ToBase64String(stream.ToArray()), Scope: scope, ScopeId: "manual-image-scope"));
@@ -154,11 +160,12 @@ internal static class ManualMarking
         for (var i = 0; i < args.Length; i++)
         {
             var name = args[i];
-            if (name is "--point" or "--scope")
+            if (name is "--point" or "--scope" or "--expect-text")
             {
                 if (++i >= args.Length) throw new ArgumentException(name + " の値がありません。");
                 if (name == "--point") result.Point = ParsePoint(args[i]);
-                else result.Scope = ParseBox(args[i]);
+                else if (name == "--scope") result.Scope = ParseBox(args[i]);
+                else result.ExpectedText = args[i];
             }
             else if (name is "--scale" or "--thickness" or "--offset" or "--opacity")
             {
@@ -208,6 +215,7 @@ internal static class ManualMarking
     {
         public Point? Point { get; set; }
         public Box? Scope { get; set; }
+        public string? ExpectedText { get; set; }
         public double? Scale { get; set; }
         public int? Thickness { get; set; }
         public double? Offset { get; set; }

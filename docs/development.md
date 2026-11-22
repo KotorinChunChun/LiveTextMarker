@@ -33,6 +33,8 @@ dotnet build source/LiveTextMarker.csproj -c Debug
 
 `--worker` は既存のUIA／OCR検出プロトコルです。認識結果から通常の選択・下線・塗りの計算までを一続きで確認する場合は、Debug版の `--manual-marking` を使います。この入口は実ホットキー、フォーカス、前面ウィンドウを使用しません。
 
+画像入力では、Windows 11にインストール済みのSnipping ToolからOneOCRを読み込みます。通常起動時のモデルキャッシュは `%LOCALAPPDATA%/LiveTextMarker/models/oneocr/` に置きます。隔離CLIのキャッシュは指定出力フォルダーと同じ親フォルダーに置きます。合成画像を使う場合は、`--expect-text` に期待する文字を指定するとコピー対象まで検証できます。結果には判定だけを記録します。
+
 ```powershell
 Set-Location C:/develop/KotorinToys/tools/LiveTextMarker
 $env:DOTNET_ROLL_FORWARD = 'Major'

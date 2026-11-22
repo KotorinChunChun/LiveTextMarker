@@ -68,4 +68,10 @@ var markedParts = new[] {
 };
 Check(Geometry.MarkedText(markedParts,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"copy fully displayed rows in order");
 Check(Geometry.MarkedText(new[] { new DetectedText("段落",new[] { markedParts[0].Bounds[0],markedParts[2].Bounds[0] }) },visibleText) == "","omit a UIA paragraph with out-of-scope rectangles");
+var ocr = Geometry.SelectOcrParagraph(new[] {
+    markedParts[0], markedParts[1],
+    new DetectedText("隣の列",new[] { new Box(100,10,80,15) }),
+    new DetectedText("次の段落",new[] { new Box(10,55,80,15) })
+}, new Request("ocr",20,15,Scope:visibleText));
+Check(ocr.Lines?.Length==2 && Geometry.MarkedText(ocr.TextParts!,visibleText) == string.Join(Environment.NewLine,"日本語","English"),"OCR keeps adjacent lines in the pointed column and excludes separate paragraphs");
 Console.WriteLine($"{passed} checks passed.");

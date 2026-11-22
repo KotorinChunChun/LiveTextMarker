@@ -1,10 +1,10 @@
 using System.Windows.Automation;
 using System.Windows.Automation.Text;
-using Tesseract;
+using System.Drawing;
 namespace LiveTextMarker;
-internal sealed class Detector : IDisposable
+internal sealed class Detector(string? ocrCache = null) : IDisposable
 {
- private TesseractEngine? engine;
+ private readonly Lazy<OneOcr> engine = new(() => new OneOcr(ocrCache));
  public Detection Uia(Request request)
  {
   int x=request.X,y=request.Y;
@@ -63,45 +63,43 @@ internal sealed class Detector : IDisposable
     var boxes=Geometry.MergeRows(Geometry.ClipRows(textBounds,scope.Value));
     var picked=Geometry.Pick(boxes,x,y);
     if(picked!=null) return new(picked,"UI Automation",Lines:boxes,Scope:scope,ScopeId:scopeId,
-        TextParts:text.Length<=16384 && IsVisibleRange(textPattern,range) ? new[] { new DetectedText(text.Trim(),textBounds) } : null);
+        TextParts:GetVisibleText(textPattern,range));
     if(string.Join("-",element.GetRuntimeId())==scopeId) break;
    }
    return new(Scope:scope,ScopeId:scopeId,UiaDetail:hasTextPattern?"UIA文字範囲なし":"UIA要素取得・TextPatternなし");
   } catch(ElementNotAvailableException) { return new(); }
     catch(Exception ex) { return new(Error:"UI Automation: "+ex.GetType().Name,Scope:scope,ScopeId:scopeId); }
  }
- private static bool IsVisibleRange(TextPattern pattern, TextPatternRange range)
+ private static DetectedText[] GetVisibleText(TextPattern pattern, TextPatternRange range)
  {
   try {
-   return pattern.GetVisibleRanges().Any(visible =>
-    visible.CompareEndpoints(TextPatternRangeEndpoint.Start,range,TextPatternRangeEndpoint.Start)<=0
-    && visible.CompareEndpoints(TextPatternRangeEndpoint.End,range,TextPatternRangeEndpoint.End)>=0);
-  } catch(InvalidOperationException) { return false; }
-    catch(System.Runtime.InteropServices.COMException) { return false; }
+   var parts=new List<DetectedText>();
+   foreach(var visible in pattern.GetVisibleRanges()) {
+    const TextPatternRangeEndpoint start=TextPatternRangeEndpoint.Start,end=TextPatternRangeEndpoint.End;
+    if(visible.CompareEndpoints(end,range,start)<=0 || visible.CompareEndpoints(start,range,end)>=0) continue;
+    var displayed=range.Clone();
+    if(visible.CompareEndpoints(start,range,start)>0) displayed.MoveEndpointByRange(start,visible,start);
+    if(visible.CompareEndpoints(end,range,end)<0) displayed.MoveEndpointByRange(end,visible,end);
+    var text=displayed.GetText(16385);
+    if(text.Length>16384 || string.IsNullOrWhiteSpace(text)) continue;
+    var bounds=displayed.GetBoundingRectangles().Select(r=>new Box(r.X,r.Y,r.Width,r.Height)).ToArray();
+    if(bounds.Length>0) parts.Add(new(text.Trim(),bounds));
+   }
+   return parts.ToArray();
+  } catch(InvalidOperationException) { return Array.Empty<DetectedText>(); }
+    catch(System.Runtime.InteropServices.COMException) { return Array.Empty<DetectedText>(); }
  }
  public Detection Ocr(Request req)
  {
   try {
-   engine ??= new TesseractEngine(Path.Combine(AppContext.BaseDirectory,"tessdata"),"jpn+eng",EngineMode.LstmOnly);
-   using var pix=Pix.LoadFromMemory(Convert.FromBase64String(req.Image!));
-   using var page=engine.Process(pix,PageSegMode.Auto);
-   using var iterator=page.GetIterator();
-   iterator.Begin(); var paragraphs=new List<List<DetectedText>>(); var boxes=new List<DetectedText>();
-   do {
-    if(iterator.IsAtBeginningOf(PageIteratorLevel.Para) && boxes.Count>0) { paragraphs.Add(boxes); boxes=new List<DetectedText>(); }
-    var text=iterator.GetText(PageIteratorLevel.TextLine)?.Trim();
-    if(iterator.GetConfidence(PageIteratorLevel.TextLine)<25 || string.IsNullOrEmpty(text)) continue;
-    if(iterator.TryGetBoundingBox(PageIteratorLevel.TextLine,out var r)) boxes.Add(new DetectedText(text,new[] { new Box(req.OriginX+r.X1,req.OriginY+r.Y1,r.Width,r.Height) }));
-   } while(iterator.Next(PageIteratorLevel.TextLine));
-   if(boxes.Count>0) paragraphs.Add(boxes);
-   foreach(var paragraph in paragraphs) {
-    var bounds=paragraph.SelectMany(part=>part.Bounds);
-    var rows=Geometry.MergeRows(req.Scope is {} limit?Geometry.ClipRows(bounds,limit):bounds);
-    var picked=Geometry.Pick(rows,req.X,req.Y);
-    if(picked!=null) return new(picked,"OCR",Lines:rows,Scope:req.Scope,ScopeId:req.ScopeId,TextParts:paragraph.ToArray());
-   }
-   return new(Source:"OCR",Scope:req.Scope,ScopeId:req.ScopeId);
-  } catch(Exception ex) { return new(Error:"OCR: "+ex.GetType().Name+". Check tessdata and Microsoft Visual C++ 2015–2022 x64 runtime."); }
+   using var stream=new MemoryStream(Convert.FromBase64String(req.Image!));
+   using var bitmap=new Bitmap(stream);
+   return Geometry.SelectOcrParagraph(engine.Value.Recognize(bitmap,req.OriginX,req.OriginY),req);
+  } catch(FileNotFoundException ex) when (ex.FileName == null) { return new(Error:ex.Message); }
+    catch(Exception ex) { return new(Error:"OneOCRを実行できませんでした（"+ex.GetType().Name+"）。Snipping Toolを確認してください。"); }
  }
- public void Dispose()=>engine?.Dispose();
+ public void Dispose()
+ {
+  if(engine.IsValueCreated) engine.Value.Dispose();
+ }
 }
