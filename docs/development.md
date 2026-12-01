@@ -16,6 +16,15 @@ dotnet publish LiveTextMarker.csproj -c Release -r win-x64 --self-contained true
 
 現行仕様は [仕様書](仕様.md)、実測済み・未測定の範囲は [確認記録](../VALIDATION.md) を参照してください。
 
+## 訂正リリース
+
+公開済みの版を訂正するときは、元の `vX.Y.Z` ブランチを使用します。初回は `vX.Y.Z.1`、以後は直前に公開した第4成分を1つ増やします。公開前の作り直しでは同じ番号を使えます。一度公開した番号は再利用せず、旧タグは保持します。
+
+訂正版を準備する際は、`source/LiveTextMarker.csproj` の `Version` と `tool.json` の `version` を同じ値にそろえます。ビルドは実行ファイルとアセンブリの版も照合します。タイトルと管理IPCは初回版を3成分、訂正版を4成分で返します。配布はKotorinToysの [訂正公開の手順](https://github.com/KotorinChunChun/KotorinToys/blob/main/docs/development/corrected-releases.md) に従います。Innoの製品IDは `KotorinToys.LiveTextMarker` です。
+
+公開時は旧Releaseの本文と通常版・開発版の区分を控え、タグを残して旧Releaseを取り下げます。KotorinToys側の取り下げ台帳と公開索引を更新し、訂正後の仕様・配布情報を反映した本文で、記録した区分の訂正版を公開します。
+
+リポジトリ直下で `pwsh -File ./dev/testing/訂正版検証.ps1` を実行すると、版別ログ内の隔離ソースで3成分版と初回訂正版をビルドし、製品ID、Windowsファイル版、アセンブリ版、設定画面タイトル、管理IPC、合成設定を確認します。
 
 ## 隔離したCLI検証と説明画像
 
@@ -27,7 +36,7 @@ dotnet build source/LiveTextMarker.csproj -c Debug
 .\source\bin\Debug\net8.0-windows\LiveTextMarker.exe --manual-preview C:\path\to\new-preview
 ```
 
-出力先は未作成の専用フォルダーに限ります。設定保存・操作可否・開始停止をCLIで確認してから撮影します。撮影入口はDebug限定で、実設定の読書き・トレイ常駐・管理IPC・ホットキー登録・認識タイマーを使用しません。サンプルは共通Geometryで描画し、UIA/OCR認識の証拠とは区別します。
+出力先は未作成の専用フォルダーに限ります。設定保存・操作可否・開始停止をCLIで確認してから撮影します。撮影入口はDebug限定で、実設定の読書き・トレイ常駐・ホットキー登録・認識タイマーを使用しません。`--manual-check` の管理IPCは実運用と異なる一時名で応答します。サンプルは共通Geometryで描画します。
 
 ## 認識からマーキングまでのCLI検証
 

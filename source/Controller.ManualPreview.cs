@@ -1,7 +1,9 @@
 #if DEBUG
 using System.Drawing;
+using System.IO.Pipes;
 using System.Text.Json;
 using System.Windows.Forms;
+using KotorinToys.Integration;
 namespace LiveTextMarker;
 internal sealed partial class Controller
 {
@@ -24,7 +26,12 @@ internal sealed partial class Controller
             var saved = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(output, "settings.json")))!;
             if (saved.Highlight || saved.Thickness != 3) throw new Exception("設定読戻し");
             if (saved.CopyKey != HotkeyBinding.CopyDefault) throw new Exception("旧設定のコピーキー初期値");
-            File.WriteAllText(Path.Combine(output, "result.json"), "{\"passed\":true,\"checks\":5,\"captureStarted\":false,\"hotkeysRegistered\":false}");
+            using var status = ReadManualStatus(controller);
+            File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
+            {
+                passed = true, checks = 6, captureStarted = false, hotkeysRegistered = false,
+                windowTitle = controller.Text, status = status.RootElement
+            }));
             return;
         }
         using var sample = new Form { Text = WindowTitle.Create("表示サンプル"), ClientSize = new Size(680, 220), BackColor = Color.White, Font = new Font("Yu Gothic UI", 18), StartPosition = FormStartPosition.CenterScreen };
@@ -49,6 +56,36 @@ internal sealed partial class Controller
         controller.Controls.Add(showSample); showSample.BringToFront();
         sample.FormClosing += (_,e) => { if (e.CloseReason==CloseReason.UserClosing) { e.Cancel=true;sample.Hide(); } };
         Application.Run(controller);
+    }
+
+    private static JsonDocument ReadManualStatus(Controller controller)
+    {
+        var id = "live-text-marker-check-" + Guid.NewGuid().ToString("N");
+        using var context = new ApplicationContext();
+        using var endpoint = new ManagementEndpoint(id, controller, () => { }, () => { });
+        var read = Task.Run(async () =>
+        {
+            try
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                await using var pipe = new NamedPipeClientStream(".", ManagementEndpoint.PipeName(id),
+                    PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await pipe.ConnectAsync(deadline.Token);
+                using var reader = new StreamReader(pipe, leaveOpen: true);
+                using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
+                writer.WriteLine(JsonSerializer.Serialize(new
+                {
+                    command = "status", requestId = "version-check", expectedPid = Environment.ProcessId
+                }));
+                return JsonDocument.Parse(await reader.ReadLineAsync(deadline.Token) ?? "");
+            }
+            finally
+            {
+                controller.BeginInvoke(context.ExitThread);
+            }
+        });
+        Application.Run(context);
+        return read.GetAwaiter().GetResult();
     }
 }
 #endif
