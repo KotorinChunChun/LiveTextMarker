@@ -21,7 +21,13 @@ internal sealed partial class Controller
             if (!controller.thickness.Enabled || controller.opacity.Enabled) throw new Exception("下線の操作可否");
             controller.SetEnabled(true);
             if (!controller.enabled || controller.timer.Enabled) throw new Exception("隔離起動");
+            controller.ToggleFromHotkey();
+            if (controller.ReadActivation(true) || controller.ReadActivation(true)) throw new Exception("停止キーのCtrlで再表示");
+            if (controller.ReadActivation(false) || !controller.ReadActivation(true)) throw new Exception("Ctrlの押し直し");
+            controller.ToggleFromHotkey();
+            if (!controller.ReadActivation(false)) throw new Exception("常時表示の再開");
             controller.SetEnabled(false);
+            if (!controller.ReadActivation(true)) throw new Exception("ボタン停止後のCtrl独立実行");
             controller.SaveSettings();
             var saved = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(output, "settings.json")))!;
             if (saved.Highlight || saved.Thickness != 3) throw new Exception("設定読戻し");
@@ -29,7 +35,7 @@ internal sealed partial class Controller
             using var status = ReadManualStatus(controller);
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
             {
-                passed = true, checks = 6, captureStarted = false, hotkeysRegistered = false,
+                passed = true, checks = 10, captureStarted = false, hotkeysRegistered = false,
                 windowTitle = controller.Text, status = status.RootElement
             }));
             return;

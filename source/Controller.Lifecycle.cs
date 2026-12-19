@@ -28,7 +28,7 @@ internal sealed partial class Controller
         if (m.Msg == 0x0312)
         {
             if (m.WParam == (nint)1)
-                SetEnabled(!enabled);
+                ToggleFromHotkey();
             else if (m.WParam == (nint)2)
                 ExitApplication();
             else if (m.WParam == (nint)CopyHotkeyId && copyHotkeyRegistered)

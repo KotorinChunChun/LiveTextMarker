@@ -38,7 +38,7 @@ internal sealed partial class Controller
         }
 
         if (!hotkeyCollision && toggleDown && !toggleModifiersDown)
-            SetEnabled(!enabled);
+            ToggleFromHotkey();
         toggleModifiersDown = toggleDown;
         quitModifiersDown = quitDown;
         var copyDown = copyKey.ModifierOnlyDown;

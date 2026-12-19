@@ -69,7 +69,15 @@ internal sealed partial class Controller : Form
     private readonly ToolTip tips = new();
     private bool wasActive;
     private string lastLog = "";
-    private bool Active => ActivationGate.Active(enabled, ctrlOnly.Checked, (Native.GetAsyncKeyState(0x11) & 0x8000) != 0);
+    private bool waitForCtrlRelease;
+    private bool Active => ReadActivation((Native.GetAsyncKeyState(0x11) & 0x8000) != 0);
+
+    private bool ReadActivation(bool ctrlDown)
+    {
+        if (!ctrlDown)
+            waitForCtrlRelease = false;
+        return ActivationGate.Active(enabled, ctrlOnly.Checked, ctrlDown && !waitForCtrlRelease);
+    }
 
     private readonly Label status = new()
     {
@@ -417,16 +425,24 @@ internal sealed partial class Controller : Form
             log.Items.RemoveAt(log.Items.Count - 1);
     }
 
-    private void SetEnabled(bool value)
+    private void ToggleFromHotkey()
+    {
+        var binding = toggleKey.Binding;
+        var usesCtrl = (binding.Modifiers & 2) != 0 || (Keys)binding.Key is Keys.ControlKey or Keys.LControlKey or Keys.RControlKey;
+        SetEnabled(!enabled, usesCtrl);
+    }
+
+    private void SetEnabled(bool value, bool fromCtrlShortcut = false)
     {
         enabled = value;
+        waitForCtrlRelease = !value && fromCtrlShortcut;
         generation++;
         cachedImage = null;
         cachedOcr = null;
         Clear();
         toggle.Text = value ? "一時停止 / Pause" : "開始 / Start";
         tray.Text = value ? "LiveTextMarker — 追従中" : "LiveTextMarker — 停止中";
-        status.Text = Active ? "追従中。文字の上にポインタを移動してください。" : ctrlOnly.Checked ? "Ctrl待機中" : "一時停止中";
+        status.Text = !waitForCtrlRelease && Active ? "追従中。文字の上にポインタを移動してください。" : ctrlOnly.Checked ? "Ctrl待機中" : "一時停止中";
         AddLog(value ? "開始" : "一時停止");
         lastQuery = 0;
     }
