@@ -14,6 +14,7 @@ internal sealed partial class Controller : Form
         Interval = 20
     };
     private readonly NotifyIcon tray;
+    private readonly ToolStripItem trayToggle;
     private readonly Button toggle = new()
     {
         Text = "開始 / Start",
@@ -335,7 +336,7 @@ internal sealed partial class Controller : Form
         layout.Controls.Add(bottom, 0, 5);
         Controls.Add(layout);
         var menu = new ContextMenuStrip();
-        menu.Items.Add("開始 / 一時停止", null, (_, _) => SetEnabled(!enabled));
+        trayToggle = menu.Items.Add("", null, (_, _) => SetEnabled(!enabled));
         menu.Items.Add("設定を表示", null, (_, _) =>
         {
             Show();
@@ -346,10 +347,11 @@ internal sealed partial class Controller : Form
         tray = new NotifyIcon
         {
             Icon = Icon,
-            Text = "LiveTextMarker — 停止中",
+            Text = "LiveTextMarker",
             Visible = !isolated,
             ContextMenuStrip = menu
         };
+        UpdateTray();
         tray.DoubleClick += (_, _) =>
         {
             Show();
@@ -383,6 +385,7 @@ internal sealed partial class Controller : Form
         {
             generation++;
             Clear();
+            UpdateTray();
             SaveSettings();
             status.Text = Active ? "追従中" : ctrlOnly.Checked ? "Ctrl待機中" : "一時停止中";
             AddLog(ctrlOnly.Checked ? "Ctrl押下を有効化" : "Ctrl押下を無効化");
@@ -425,6 +428,13 @@ internal sealed partial class Controller : Form
             log.Items.RemoveAt(log.Items.Count - 1);
     }
 
+    private void UpdateTray()
+    {
+        var mode = enabled ? "常時表示中" : ctrlOnly.Checked ? "Ctrl待機中" : "認識停止中";
+        tray.Text = $"LiveTextMarker — {mode}";
+        trayToggle.Text = enabled ? "常時表示を停止" : "常時表示を開始";
+    }
+
     private void ToggleFromHotkey()
     {
         var binding = toggleKey.Binding;
@@ -441,7 +451,7 @@ internal sealed partial class Controller : Form
         cachedOcr = null;
         Clear();
         toggle.Text = value ? "一時停止 / Pause" : "開始 / Start";
-        tray.Text = value ? "LiveTextMarker — 追従中" : "LiveTextMarker — 停止中";
+        UpdateTray();
         status.Text = !waitForCtrlRelease && Active ? "追従中。文字の上にポインタを移動してください。" : ctrlOnly.Checked ? "Ctrl待機中" : "一時停止中";
         AddLog(value ? "開始" : "一時停止");
         lastQuery = 0;

@@ -15,6 +15,21 @@ internal sealed partial class Controller
             File.WriteAllText(Path.Combine(output, "settings.json"), JsonSerializer.Serialize(value)), isolated: true);
         if (check)
         {
+            void CheckTray(string mode, string action)
+            {
+                if (controller.tray.Text != $"LiveTextMarker — {mode}" || controller.trayToggle.Text != action)
+                    throw new Exception("通知領域の状態と操作が不一致: " + mode);
+            }
+
+            CheckTray("Ctrl待機中", "常時表示を開始");
+            controller.ctrlOnly.Checked = false;
+            CheckTray("認識停止中", "常時表示を開始");
+            controller.trayToggle.PerformClick();
+            CheckTray("常時表示中", "常時表示を停止");
+            controller.ctrlOnly.Checked = true;
+            CheckTray("常時表示中", "常時表示を停止");
+            controller.trayToggle.PerformClick();
+            CheckTray("Ctrl待機中", "常時表示を開始");
             controller.displayMode.SelectedIndex = 1;
             if (controller.thickness.Enabled || !controller.opacity.Enabled) throw new Exception("塗りの操作可否");
             controller.displayMode.SelectedIndex = 0;
@@ -22,6 +37,7 @@ internal sealed partial class Controller
             controller.SetEnabled(true);
             if (!controller.enabled || controller.timer.Enabled) throw new Exception("隔離起動");
             controller.ToggleFromHotkey();
+            CheckTray("Ctrl待機中", "常時表示を開始");
             if (controller.ReadActivation(true) || controller.ReadActivation(true)) throw new Exception("停止キーのCtrlで再表示");
             if (controller.ReadActivation(false) || !controller.ReadActivation(true)) throw new Exception("Ctrlの押し直し");
             controller.ToggleFromHotkey();
@@ -35,7 +51,7 @@ internal sealed partial class Controller
             using var status = ReadManualStatus(controller);
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
             {
-                passed = true, checks = 10, captureStarted = false, hotkeysRegistered = false,
+                passed = true, checks = 16, captureStarted = false, hotkeysRegistered = false,
                 windowTitle = controller.Text, status = status.RootElement
             }));
             return;
