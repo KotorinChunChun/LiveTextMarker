@@ -66,6 +66,31 @@ public static class Geometry
   return output.ToString();
  }
 
+ internal static Box? CopyIndicator(Box[] occupied, Box viewport, double pointerY, double scale)
+ {
+  if (occupied.Length == 0) return null;
+  var area = EnclosingBox(occupied);
+  var size = Math.Round(18 * scale);
+  var gap = Math.Ceiling(6 * scale);
+  var left = Math.Ceiling(viewport.X);
+  var top = Math.Ceiling(viewport.Y);
+  var right = Math.Floor(viewport.Right) - size;
+  var bottom = Math.Floor(viewport.Bottom) - size;
+  if (right < left || bottom < top) return null;
+
+  var y = Math.Clamp(Math.Round(pointerY - size / 2), top, bottom);
+  var x = Math.Clamp(Math.Floor(area.Right) - size, left, right);
+  if (Math.Ceiling(area.Right) + gap <= right)
+   return new Box(Math.Ceiling(area.Right) + gap, y, size, size);
+  if (Math.Floor(area.X) - gap - size >= left)
+   return new Box(Math.Floor(area.X) - gap - size, y, size, size);
+  if (Math.Floor(area.Y) - gap - size >= top)
+   return new Box(x, Math.Floor(area.Y) - gap - size, size, size);
+  if (Math.Ceiling(area.Bottom) + gap <= bottom)
+   return new Box(x, Math.Ceiling(area.Bottom) + gap, size, size);
+  return null;
+ }
+
  private static Box EnclosingBox(Box[] boxes)
  {
   var left = boxes.Min(box => box.X);

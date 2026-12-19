@@ -96,4 +96,14 @@ var english = new[] {
     new DetectedText("sentence.", new[] { new Box(10,25,60,14) })
 };
 Check(Geometry.MarkedText(english,visibleText,english.SelectMany(part=>part.Bounds).ToArray(),visibleText)=="An English sentence.","insert one word space when joining Latin text");
+var copyRow = new Box(30, 30, 100, 20);
+var copyArea = new Box(0, 0, 190, 100);
+Check(Geometry.CopyIndicator(new[] { copyRow }, copyArea, 40, 1) == new Box(136, 31, 18, 18), "check right of copied text");
+Check(Geometry.CopyIndicator(new[] { copyRow }, new Box(0, 0, 130, 90), 40, 1) == new Box(6, 31, 18, 18), "check at right screen edge");
+Check(Geometry.CopyIndicator(new[] { copyRow }, new Box(30, 0, 100, 70), 40, 1) == new Box(112, 6, 18, 18), "check above a full row");
+var occupied = new[] { copyRow, new Box(30, 68, 100, 3) };
+Check(Geometry.CopyIndicator(occupied, new Box(30, 30, 100, 80), 40, 1) == new Box(112, 77, 18, 18), "check below offset underline");
+Check(Geometry.CopyIndicator(new[] { copyRow }, copyRow, 40, 1) == null, "no space for check");
+Check(Geometry.CopyIndicator(Array.Empty<Box>(), copyArea, 40, 1) == null, "no visible row for check");
+Check(Geometry.CopyIndicator(new[] { new Box(-400, 0, 150, 40) }, new Box(-400, 0, 250, 120), 1, 1.5) == new Box(-241, 0, 27, 27), "check at 150 percent on left monitor");
 Console.WriteLine($"{passed} checks passed.");

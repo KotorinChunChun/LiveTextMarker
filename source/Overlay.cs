@@ -9,6 +9,21 @@ internal sealed class Overlay : Form
  protected override CreateParams CreateParams { get { var p=base.CreateParams; p.ExStyle|=0x08000000|0x00000080|0x00000020|0x00080000; return p; } }
  protected override void WndProc(ref Message m) { if(m.Msg==0x0084) { m.Result=(nint)(-1); return; } if(m.Msg==0x0021) { m.Result=(nint)3; return; } base.WndProc(ref m); }
  private Rectangle? drawnBounds;
+ public static Overlay CreateCopyIndicator()
+ {
+  var indicator = new Overlay { Text = WindowTitle.Create("コピー完了"), ResizeRedraw = true };
+  indicator.Paint += (_, e) =>
+  {
+   var size = Math.Min(indicator.ClientSize.Width, indicator.ClientSize.Height);
+   if (size <= 0) return;
+   e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+   using var pen = new Pen(Color.White, size * 0.13f);
+   e.Graphics.DrawLines(pen, new PointF[] {
+    new(size * 0.2f, size * 0.5f), new(size * 0.42f, size * 0.72f), new(size * 0.8f, size * 0.28f)
+   });
+  };
+  return indicator;
+ }
  private byte drawnAlpha=255;
  public bool Displayed=>IsHandleCreated && Native.IsWindowVisible(Handle);
  public void HideLine() { if(Displayed) Native.SetWindowPos(Handle,0,0,0,0,0,0x0010|0x0080|0x0001|0x0002|0x0004); }

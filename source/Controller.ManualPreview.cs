@@ -48,10 +48,11 @@ internal sealed partial class Controller
             var saved = JsonSerializer.Deserialize<Settings>(File.ReadAllText(Path.Combine(output, "settings.json")))!;
             if (saved.Highlight || saved.Thickness != 3) throw new Exception("設定読戻し");
             if (saved.CopyKey != HotkeyBinding.CopyDefault) throw new Exception("旧設定のコピーキー初期値");
+            controller.CheckCopyIndicator();
             using var status = ReadManualStatus(controller);
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
             {
-                passed = true, checks = 16, captureStarted = false, hotkeysRegistered = false,
+                passed = true, checks = 23, captureStarted = false, hotkeysRegistered = false,
                 windowTitle = controller.Text, status = status.RootElement
             }));
             return;
@@ -78,6 +79,33 @@ internal sealed partial class Controller
         controller.Controls.Add(showSample); showSample.BringToFront();
         sample.FormClosing += (_,e) => { if (e.CloseReason==CloseReason.UserClosing) { e.Cancel=true;sample.Hide(); } };
         Application.Run(controller);
+    }
+
+    private void CheckCopyIndicator()
+    {
+        var point = new Native.POINT { X = 60, Y = 50 };
+        var viewport = new Box(0, 0, 800, 300);
+        currentLines = new[] { new Box(40, 40, 160, 24) };
+        currentCopyText = "検証用テキスト";
+        WriteCopy(_ => throw new System.Runtime.InteropServices.ExternalException(), point, viewport);
+        if (indicatorBounds != null) throw new Exception("コピー失敗時の誤表示");
+
+        string? copied = null;
+        WriteCopy(text => copied = text, point, viewport);
+        if (copied != currentCopyText || indicatorBounds is not { X: > 200 }) throw new Exception("コピー成功の表示位置");
+        Clear(keepCopyIndicator: true);
+        ExpireCopyIndicator(indicatorUntil - 1, lastForeground);
+        if (indicatorBounds == null || currentCopyText != "") throw new Exception("Ctrl解除後の表示とコピー対象");
+        ExpireCopyIndicator(indicatorUntil, lastForeground);
+        if (indicatorBounds != null) throw new Exception("コピー表示の期限");
+
+        using var bitmap = new Bitmap(36, 36);
+        copyIndicator.ClientSize = bitmap.Size;
+        copyIndicator.BackColor = Color.SeaGreen;
+        copyIndicator.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+        if (bitmap.GetPixel(15, 25).G < 220 || bitmap.GetPixel(2, 2).G > 200) throw new Exception("チェックの描画");
+        if (!AllOverlays.Contains(copyIndicator) || overlays.Contains(copyIndicator)) throw new Exception("撮影除外と強調行の区別");
+        if (copyIndicator.Displayed || copyIndicator.Enabled) throw new Exception("隔離中の表示または入力");
     }
 
     private static JsonDocument ReadManualStatus(Controller controller)

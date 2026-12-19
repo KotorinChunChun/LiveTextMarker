@@ -59,6 +59,7 @@ internal sealed partial class Controller
         worker.Dispose();
         foreach (var overlay in overlays)
             overlay.Dispose();
+        copyIndicator.Dispose();
         tray.Visible = false;
         tray.Dispose();
         timer.Dispose();

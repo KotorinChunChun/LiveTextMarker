@@ -6,8 +6,10 @@ namespace LiveTextMarker;
 
 internal sealed partial class Controller
 {
-    private void Clear()
+    private void Clear(bool keepCopyIndicator = false)
     {
+        if (!keepCopyIndicator)
+            HideCopyIndicator();
         current = null;
         currentLines = Array.Empty<Box>();
         currentScope = null;
@@ -20,7 +22,7 @@ internal sealed partial class Controller
         UpdateCopyHotkey(false);
     }
 
-    private Box? VisibleScope(nint window, Box scope, Native.POINT point) => WindowRegion.Visible(window, scope, point.X, point.Y, overlays.Where(o => o.IsHandleCreated).Select(o => o.Handle));
+    private Box? VisibleScope(nint window, Box scope, Native.POINT point) => WindowRegion.Visible(window, scope, point.X, point.Y, AllOverlays.Where(o => o.IsHandleCreated).Select(o => o.Handle));
     private void HideLines()
     {
         foreach (var overlay in overlays)
@@ -29,6 +31,9 @@ internal sealed partial class Controller
 
     private async void Tick(object? sender, EventArgs args)
     {
+        if (indicatorBounds != null)
+            ExpireCopyIndicator(Environment.TickCount64, Native.GetForegroundWindow());
+
         var toggleDown = toggleKey.ModifierOnlyDown;
         var quitDown = quitKey.ModifierOnlyDown;
         if (!hotkeyCollision && quitDown && !quitModifiersDown)
@@ -50,7 +55,7 @@ internal sealed partial class Controller
         {
             wasActive = active;
             generation++;
-            Clear();
+            Clear(keepCopyIndicator: !active);
             cachedImage = null;
             lastQuery = 0;
             status.Text = active ? "追従中" : ctrlOnly.Checked ? "Ctrl待機中" : "一時停止中";
@@ -94,7 +99,7 @@ internal sealed partial class Controller
         if (busy || now - movedAt < 65 || now - lastQuery < 180)
             return;
         var window = Native.GetAncestor(Native.WindowFromPoint(point), 2);
-        if (overlays.Any(o => o.IsHandleCreated && o.Handle == window))
+        if (AllOverlays.Any(o => o.IsHandleCreated && o.Handle == window))
         {
             Clear();
             return;
@@ -141,7 +146,7 @@ internal sealed partial class Controller
                     return;
                 }
 
-                var visible = overlays.Where(o => o.Displayed).ToArray();
+                var visible = AllOverlays.Where(o => o.Displayed).ToArray();
                 var excluded = new List<Overlay>();
                 var hidden = new List<Overlay>();
                 using var bitmap = new Bitmap(crop.Width, crop.Height, PixelFormat.Format24bppRgb);
@@ -167,6 +172,8 @@ internal sealed partial class Controller
                 {
                     foreach (var overlay in excluded)
                         overlay.RestoreCapture();
+                    if (hidden.Contains(copyIndicator) && indicatorBounds is { } bounds && Environment.TickCount64 < indicatorUntil)
+                        copyIndicator.Draw(bounds, Color.SeaGreen);
                     if (hidden.Count > 0 && current is { } old && Active)
                     {
                         ShowLine(old, point);
@@ -201,7 +208,9 @@ internal sealed partial class Controller
             if (result.Bounds != null)
             {
                 var fresh = await worker.Query(new Request("scope", live.X, live.Y, TargetWindow: (long)window), 650);
-                if (closing || !Active || version != generation || fresh.Scope != frame || fresh.ScopeId != result.ScopeId)
+                if (closing || !Active || version != generation)
+                    return;
+                if (fresh.Scope != frame || fresh.ScopeId != result.ScopeId)
                 {
                     Clear();
                     return;
@@ -284,8 +293,11 @@ internal sealed partial class Controller
             else
                 overlays[i].HideLine();
         }
+        var copyText = currentText == null ? "" : Geometry.MarkedText(currentText, screen, drawnRows, currentScope ?? screen);
+        if (indicatorBounds != null && (currentCopyViewport != screen || currentCopyText != copyText))
+            HideCopyIndicator();
         currentCopyViewport = screen;
-        currentCopyText = currentText == null ? "" : Geometry.MarkedText(currentText, screen, drawnRows, currentScope ?? screen);
+        currentCopyText = copyText;
         UpdateCopyHotkey(drawnRows.Count > 0);
     }
 }
