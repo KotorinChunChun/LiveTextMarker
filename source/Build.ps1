@@ -1,7 +1,7 @@
 param([switch]$FrameworkDependent)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
-if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 8 SDKをインストールしてから再実行してください。' }
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '.NET 10 SDKをインストールしてから再実行してください。' }
 $project = 'LiveTextMarker.csproj'
 $version = ([xml](Get-Content -LiteralPath $project -Raw)).SelectSingleNode('/Project/PropertyGroup/Version').InnerText
 $definition = Get-Content -LiteralPath '../tool.json' -Raw | ConvertFrom-Json

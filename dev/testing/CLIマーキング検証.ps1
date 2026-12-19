@@ -1,6 +1,6 @@
 param(
-    [string]$OutputRoot = (Join-Path $PSScriptRoot ("../../dev/history/v1.1.0/logs/cli-marking-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
-    [string]$Exe = (Join-Path $PSScriptRoot '../../source/bin/Debug/net8.0-windows/LiveTextMarker.exe')
+    [string]$OutputRoot = (Join-Path $PSScriptRoot ("../../dev/history/v1.2.0/logs/cli-marking-" + (Get-Date -Format 'yyyyMMdd-HHmmss'))),
+    [string]$Exe = (Join-Path $PSScriptRoot '../../source/bin/Debug/net10.0-windows/LiveTextMarker.exe')
 )
 
 $ErrorActionPreference = 'Stop'

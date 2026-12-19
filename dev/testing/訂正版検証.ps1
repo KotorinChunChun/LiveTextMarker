@@ -28,7 +28,7 @@ foreach ($version in @($initial, "$initial.1")) {
         & ./Build.ps1
         dotnet build $projectPath -c Debug --nologo
         if ($LASTEXITCODE) { throw '管理IPC検証用のビルドに失敗しました。' }
-        $assembly = Join-Path $source 'bin/Debug/net8.0-windows/LiveTextMarker.dll'
+        $assembly = Join-Path $source 'bin/Debug/net10.0-windows/LiveTextMarker.dll'
         $check = Join-Path $fixture 'manual'
         $start = [Diagnostics.ProcessStartInfo]::new($dotnet)
         $start.UseShellExecute = $false

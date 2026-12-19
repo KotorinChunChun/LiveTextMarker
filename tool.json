@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "live-text-marker",
   "name": "LiveTextMarker",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "summary": "画面上の文字に下線・強調表示を付ける",
   "category": "表示支援",
   "executable": "source/out/LiveTextMarker/LiveTextMarker.exe",
@@ -18,10 +18,10 @@
   "capabilities": ["status", "show", "stop", "silent-start"],
   "runtimes": [
     {
-      "id": "dotnet8",
-      "name": ".NET 8 Desktop x64",
+      "id": "dotnet10",
+      "name": ".NET 10 Desktop x64",
       "kind": "dotnet-desktop",
-      "major": 8
+      "major": 10
     }
   ]
 }

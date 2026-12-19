@@ -1,6 +1,6 @@
 # LiveTextMarker
 
-Windows 10 / 11（64 bit）用。ポインタの位置にある文章を認識し、折り返しを含む各表示行を下線または薄い塗りで強調します。現行版は **1.1.0** です。
+Windows 11 x64用。ポインタの位置にある文章を認識し、折り返しを含む各表示行を下線または薄い塗りで強調します。現行版は **1.2.0** です。
 
 ## 起動と操作
 
@@ -8,14 +8,14 @@ Windows 10 / 11（64 bit）用。ポインタの位置にある文章を認識�
 2. 既定では、文字の上で **Ctrlを押している間だけ**強調します。開始ボタンを押す必要はありません。
 3. 常時表示を使う場合は「開始 / Start」または開始キーを使います。「一時停止 / Pause」で常時表示を停止します。
 
-Ctrl押下での実行と常時表示は独立しています。一時停止中でもCtrlを押すと表示し、離すと消えます。常時表示中はCtrlを離しても表示を続けます。「Ctrl押下で実行」をオフにすると、Ctrlだけでの実行を無効にできます。
+Ctrl押下での実行と常時表示は独立しています。一時停止中でもCtrlを押すと表示し、離すと消えます。常時表示中はCtrlを離しても表示を続けます。Ctrlを含むキーで停止したときは、そのCtrlを離してから押し直すと強調を再開します。「Ctrl押下で実行」をオフにすると、Ctrlだけでの実行を無効にできます。
 
 - 開始／一時停止キーの既定：Ctrl + Alt + U
 - アプリ終了キーの既定：Ctrl + Alt + Q
-- 設定画面のタイトル：`設定 - LiveTextMarker - ver 1.1.0`。固定サイズで、最小化・最大化・サイズ変更はできません。
+- 設定画面のタイトル：`設定 - LiveTextMarker - ver 1.2.0`。固定サイズで、最小化・最大化・サイズ変更はできません。
 - ×または右下の終了ボタンの左にある「通知領域へ」：設定画面をトレイへ格納します。認識機能は停止しません。
 - 実行ファイル・設定画面・トレイは、ポインタと赤い下線を描いた共通アイコンを使用します。
-- トレイアイコンのダブルクリックまたは「設定を表示」：設定画面を戻します。
+- トレイアイコンにポインタを合わせると「常時表示中」「Ctrl待機中」「認識停止中」を確認できます。右クリックで常時表示を開始・停止できます。ダブルクリックまたは「設定を表示」：設定画面を戻します。
 - 右下またはトレイメニューの「アプリを終了させる」：アプリを終了します。
 
 ## 設定
@@ -51,7 +51,7 @@ UI Automation（UIA）のTextPatternから段落を取得し、同じ表示行�
 
 ## ビルドと資料
 
-`source` フォルダーで.NET 8 SDKとPowerShell 7（pwsh）を使用します。`Build.ps1` は自動テストとビルドを実行します。
+`source` フォルダーで.NET 10 SDKとPowerShell 7（pwsh）を使用します。`Build.ps1` は自動テストとビルドを実行します。
 
 ```powershell
 ./Build.ps1
@@ -63,7 +63,7 @@ UI Automation（UIA）のTextPatternから段落を取得し、同じ表示行�
 dotnet publish LiveTextMarker.csproj -c Release -r win-x64 --self-contained true -p:Platform=x64 -o out/LiveTextMarker
 ```
 
-ビルド時のみ依存パッケージ等を取得し、実行時はオフラインです。作業フォルダーは `C:/develop/test/LiveTextMarker`、プロジェクトは `source/LiveTextMarker.csproj`、内部名前空間とMutexもLiveTextMarkerです。設定は `%LOCALAPPDATA%/LiveTextMarker/settings.json` に保存します。新保存先に読み込める設定がない場合は、旧保存先 `%LOCALAPPDATA%/PointerUnderline/settings.json` から自動で引き継ぎます。旧設定は削除しません。
+ビルド時のみ依存パッケージ等を取得し、実行時はオフラインです。作業フォルダーは `tools/LiveTextMarker`、プロジェクトは `source/LiveTextMarker.csproj`、内部名前空間とMutexもLiveTextMarkerです。設定は `%LOCALAPPDATA%/LiveTextMarker/settings.json` に保存します。新保存先に読み込める設定がない場合は、旧保存先 `%LOCALAPPDATA%/PointerUnderline/settings.json` から自動で引き継ぎます。旧設定は削除しません。
 
 現行仕様は [仕様書](../docs/仕様.md)、実測済み・未測定の範囲は [確認記録](../VALIDATION.md) を参照してください。
 

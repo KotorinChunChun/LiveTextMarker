@@ -24,6 +24,22 @@ internal sealed class ManagementEndpoint : IDisposable
         }
     }
 
+    // 管理操作は1接続につき1件。巨大な行を終端まで確保し続けない。
+    static async Task<string?> ReadRequestAsync(StreamReader reader, CancellationToken cancellation)
+    {
+        var buffer = new char[4097];
+        var length = 0;
+        while (length < buffer.Length)
+        {
+            var count = await reader.ReadAsync(buffer.AsMemory(length), cancellation);
+            if (count == 0) return length <= 4096 ? new string(buffer, 0, length) : null;
+            var end = Array.IndexOf(buffer, '\n', length, count);
+            if (end >= 0) return new string(buffer, 0, end).TrimEnd('\r');
+            length += count;
+        }
+        return null;
+    }
+
     public ManagementEndpoint(string id, Control dispatcher, Action show, Action stop,
         Func<string?>? stopBlockReason = null, Func<object?>? shortcuts = null)
     {
@@ -40,8 +56,9 @@ internal sealed class ManagementEndpoint : IDisposable
                     using var deadline = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
                     deadline.CancelAfter(TimeSpan.FromSeconds(2));
                     using var reader = new StreamReader(pipe, leaveOpen: true);
-                    using var writer = new StreamWriter(pipe, leaveOpen: true) { AutoFlush = true };
-                    var line = await reader.ReadLineAsync(deadline.Token) ?? "";
+
+                    var line = await ReadRequestAsync(reader, deadline.Token);
+                    if (line is null) continue;
                     string command = line, requestId = "";
                     int? expectedPid = null;
                     if (line.StartsWith("{"))
@@ -49,6 +66,7 @@ internal sealed class ManagementEndpoint : IDisposable
                         using var request = JsonDocument.Parse(line);
                         command = request.RootElement.GetProperty("command").GetString() ?? "";
                         if (request.RootElement.TryGetProperty("requestId", out var req)) requestId = req.GetString() ?? "";
+                        if (requestId.Length > 128) continue;
                         if (request.RootElement.TryGetProperty("expectedPid", out var pid) && pid.ValueKind == JsonValueKind.Number) expectedPid = pid.GetInt32();
                     }
                     var result = "completed";
@@ -83,16 +101,17 @@ internal sealed class ManagementEndpoint : IDisposable
                     var uiReady = await applied.Task.WaitAsync(deadline.Token);
                     var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
                     var capabilities = shortcuts == null ? new[] { "status", "show", "stop" } : new[] { "status", "show", "stop", "shortcuts" };
-                    await writer.WriteLineAsync(JsonSerializer.Serialize(new {
+                    var response = JsonSerializer.Serialize(new {
                         protocolVersion = 2, requestId, pid = Environment.ProcessId, ready = uiReady,
                         version = version == null ? null : version.ToString(version.Revision > 0 ? 4 : 3),
                         launchOrigin = LaunchOrigin, capabilities, result, detail, shortcuts = keyState
-                    }));
+                    }) + "\n";
+                    await pipe.WriteAsync(System.Text.Encoding.UTF8.GetBytes(response), deadline.Token);
                     // 終了要求の受理を返してから、既存の正常終了へ渡す。完了はクライアントがプロセスで確認する。
                     if (stopAccepted && !dispatcher.IsDisposed) dispatcher.BeginInvoke(stop);
                 }
                 catch (OperationCanceledException) { }
-                catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or KeyNotFoundException) { }
+                catch (Exception ex) when (ex is IOException or InvalidOperationException or JsonException or FormatException or KeyNotFoundException) { }
             }
         });
     }
