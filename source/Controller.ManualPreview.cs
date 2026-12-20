@@ -52,7 +52,7 @@ internal sealed partial class Controller
             using var status = ReadManualStatus(controller);
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new
             {
-                passed = true, checks = 23, captureStarted = false, hotkeysRegistered = false,
+                passed = true, checks = 24, captureStarted = false, hotkeysRegistered = false,
                 windowTitle = controller.Text, status = status.RootElement
             }));
             return;
@@ -83,6 +83,8 @@ internal sealed partial class Controller
 
     private void CheckCopyIndicator()
     {
+        using var underline = new Overlay();
+        if (underline.TopMost || copyIndicator.TopMost) throw new Exception("初回表示でフォーカスを奪う最前面指定");
         var point = new Native.POINT { X = 60, Y = 50 };
         var viewport = new Box(0, 0, 800, 300);
         currentLines = new[] { new Box(40, 40, 160, 24) };
